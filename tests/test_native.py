@@ -473,7 +473,7 @@ class TestNative(unittest.TestCase):
         response = process.stdout.readline()
         self.assertTrue(response, self.diagnostics())
         ready = json.loads(response)
-        self.assertEqual(ready["version"], "0.43.2")
+        self.assertEqual(ready["version"], "0.45.0")
         self.assertIn(f"127.0.0.1:{port}/", ready["segment_url"])
         import rerun_cli
         import numpy as np

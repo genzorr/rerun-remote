@@ -303,7 +303,7 @@ class TestVersion(unittest.TestCase):
 
     def test_sdk_mismatch_requires_explicit_update(self):
         with patch.object(cli.importlib.metadata, "version", return_value="0.32.0"), patch.dict(sys.modules, {"rerun_cli": types.SimpleNamespace(__file__="/fake/__init__.py")}):
-            with self.assertRaisesRegex(cli.ViewError, "expected 0.43.2"):
+            with self.assertRaisesRegex(cli.ViewError, "expected 0.45.0"):
                 cli.native_binary()
 
     def test_native_mismatch_requires_explicit_update(self):
@@ -638,13 +638,16 @@ class TestCatalog(unittest.TestCase):
 
     def test_saved_blueprint_is_default_with_fresh_readback(self):
         import threading
+        from rerun.catalog import RegisteredBlueprint
+
+        layout = RegisteredBlueprint(id="layout")
         client, dataset = self.catalog(None, ["layout"])
         dataset.blueprint_dataset.return_value.register.return_value.wait.return_value.segment_ids = ["layout"]
-        client.get_dataset.return_value.default_blueprint.return_value = "layout"
-        client.get_dataset.return_value.blueprints.return_value = ["layout"]
+        client.get_dataset.return_value.default_blueprint.return_value = layout
+        client.get_dataset.return_value.blueprints.return_value = [layout]
         self.assertEqual(cli.catalog_recording(client, Path("/recording.rrd"), threading.Event()), ("private-result", "recording"))
-        dataset.set_default_blueprint.assert_called_once_with("layout")
-        client.get_dataset.return_value.default_blueprint.return_value = "wrong-layout"
+        dataset.set_default_blueprint.assert_called_once_with(layout)
+        client.get_dataset.return_value.default_blueprint.return_value = RegisteredBlueprint(id="wrong-layout")
         with self.assertRaisesRegex(cli.ViewError, "fresh catalog readback"):
             cli.catalog_recording(client, Path("/recording.rrd"), threading.Event())
 
@@ -781,7 +784,7 @@ class TestStartupTime(unittest.TestCase):
                 self.client.set_time.assert_called_once()
 
     def test_wrong_recording_and_invalid_timeline_never_seek(self):
-        cases = ((self.state(store="Recording:application:foreign"), "different recording", {"selected_segment": "selected"}), (self.state(timeline="other"), "unavailable", {}), (self.state(time_type="sequence"), "duration or timestamp", {}), (self.state(start=0, end=10), "outside", {}), (self.state(start=None), "outside", {}), (self.state(version="0.38.0"), "expected 0.43.2", {}))
+        cases = ((self.state(store="Recording:application:foreign"), "different recording", {"selected_segment": "selected"}), (self.state(timeline="other"), "unavailable", {}), (self.state(time_type="sequence"), "duration or timestamp", {}), (self.state(start=0, end=10), "outside", {}), (self.state(start=None), "outside", {}), (self.state(version="0.38.0"), "expected 0.45.0", {}))
         for state, diagnostic, kwargs in cases:
             with self.subTest(diagnostic=diagnostic):
                 self.client.reset_mock()
@@ -962,7 +965,7 @@ class TestStartupTime(unittest.TestCase):
                 "    def get_state(self):",
                 "        state=json.loads(FILE.read_text())",
                 "        recording=S(store_id='Recording:application:selected',timelines=[S(name='-arrival',time_type='timestamp',start=0,end=2**63-1)],current_timeline='-arrival',current_time=state['cursor'])",
-                "        return S(viewer_version='0.43.2',loading=[],recordings=[recording])",
+                "        return S(viewer_version='0.45.0',loading=[],recordings=[recording])",
                 "    def set_time(self,timeline,*,timestamp,play_state,recording):",
                 "        assert timeline=='-arrival' and recording=='Recording:application:selected' and play_state=='paused'",
                 "        assert str(timestamp.dtype)=='datetime64[ns]'",

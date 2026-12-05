@@ -25,7 +25,7 @@ import time
 from urllib.parse import urlsplit, urlunsplit
 import uuid
 
-VERSION = "0.43.2"
+VERSION = "0.45.0"
 PORT = 38886
 MAX_REQUEST_BYTES = 8192
 DEFAULT_RESOURCES = {"memory_bytes": 4 * 1024**3, "tasks_max": 128, "runtime_seconds": 7200, "cpu_count": 2}
@@ -580,9 +580,12 @@ def catalog_recording(client, selected: Path, disconnected: threading.Event, *, 
         if len(saved_ids) > 1:
             raise ViewError("Selected RRD contains multiple saved blueprints; select a recording with one saved blueprint.")
         if saved_ids:
-            dataset.set_default_blueprint(saved_ids[0])
+            from rerun.catalog import RegisteredBlueprint
+
+            dataset.set_default_blueprint(RegisteredBlueprint(id=saved_ids[0]))
         fresh = client.get_dataset(name)
-        if fresh.default_blueprint() != (saved_ids[0] if saved_ids else None) or fresh.blueprints() != saved_ids:
+        default = fresh.default_blueprint()
+        if (default.id if default else None) != next(iter(saved_ids), None) or [bp.id for bp in fresh.blueprints()] != saved_ids:
             raise ViewError("Saved blueprint did not survive fresh catalog readback.")
         return fresh.segment_url(registered.segment_ids[0]), registered.segment_ids[0]
     except Exception:

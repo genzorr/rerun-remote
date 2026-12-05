@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rerun-remote"
-version = "0.4.0"
+version = "0.4.1"
 description = "Open local and SSH-hosted RRD recordings and live streams in the native Rerun desktop viewer"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["rerun-sdk==0.43.2", "grpcio>=1.76,<2", "protobuf>=6.31,<8"]
+dependencies = ["rerun-sdk==0.45.0", "grpcio>=1.76,<2", "protobuf>=6.31,<8"]
 
 [project.optional-dependencies]
 server = ["datafusion==54.0.0"]
