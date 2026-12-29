@@ -128,7 +128,7 @@ def start_catalog(host: str, path: str, resources: dict, requested_port: int | N
 
 def open_recording(desktop: subprocess.Popen, control: int, url: str, segment: str,
                    check: Callable[[], None]) -> None:
-    from rerun.experimental import ViewerClient
+    from rerun import Viewer
 
     def owned():
         check()
@@ -136,7 +136,7 @@ def open_recording(desktop: subprocess.Popen, control: int, url: str, segment: s
             raise cli.ViewError("The native Viewer control listener is no longer owned by this session.")
 
     owned()
-    client = ViewerClient.connect(f"rerun+http://127.0.0.1:{control}/proxy")
+    client = Viewer.connect(f"rerun+http://127.0.0.1:{control}/proxy")
     before = client.get_state()
     if before.viewer_version != cli.VERSION:
         raise cli.ViewError(f"The native Viewer reported {before.viewer_version}; expected {cli.VERSION}.")

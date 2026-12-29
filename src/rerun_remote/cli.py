@@ -25,7 +25,7 @@ import time
 from urllib.parse import urlsplit, urlunsplit
 import uuid
 
-VERSION = "0.45.0"
+VERSION = "0.47.0"
 PORT = 38886
 MAX_REQUEST_BYTES = 8192
 DEFAULT_RESOURCES = {"memory_bytes": 4 * 1024**3, "tasks_max": 128, "runtime_seconds": 7200, "cpu_count": 2}
@@ -246,17 +246,12 @@ def set_saved_panels(client, recording) -> None:
         "/selection_panel": {"PanelBlueprint": {"state": "Collapsed"}},
         "/time_panel": {"TimePanelBlueprint": {"state": "Collapsed" if recording.timelines else "Hidden"}},
     }
-    # The pinned ViewerControl protocol supports partial writes, which preserve saved views and playback settings.
-    client._viewer_control("set_blueprint", {
-        "recording": {"store_id": recording.store_id},
-        "mode": "BLUEPRINT_UPDATE_MODE_PARTIAL",
-        "json": json.dumps(panels),
-    })
+    client.set_blueprint(panels, store_id=recording.store_id, mode="partial")
 
 
 def apply_startup_time(viewer_pid: int, port: int, requested: tuple[str, int] | None, *, selected_segment: str | None = None, timeout: float = 120, live: bool = False, expected_store: str | None = None, saved_panels: bool = False) -> None:
     import numpy as np
-    from rerun.experimental import ViewerClient
+    from rerun import Viewer
 
     timeline_name, nanoseconds = requested if requested is not None else (None, None)
     deadline = time.monotonic() + timeout
@@ -269,7 +264,7 @@ def apply_startup_time(viewer_pid: int, port: int, requested: tuple[str, int] | 
             continue
         try:
             if client is None:
-                client = ViewerClient.connect(f"rerun+http://127.0.0.1:{port}/proxy")
+                client = Viewer.connect(f"rerun+http://127.0.0.1:{port}/proxy")
             state = client.get_state()
         except Exception:
             time.sleep(0.1)

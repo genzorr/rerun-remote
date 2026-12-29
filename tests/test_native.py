@@ -65,10 +65,10 @@ def free_port() -> int:
 class TestNative(unittest.TestCase):
     def setUp(self) -> None:
         import psutil
-        from rerun.experimental import ViewerClient
+        from rerun import Viewer
 
         self.psutil = psutil
-        self.ViewerClient = ViewerClient
+        self.Viewer = Viewer
         self.directory = tempfile.TemporaryDirectory(prefix="rerun-remote-native-")
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
@@ -169,7 +169,7 @@ class TestNative(unittest.TestCase):
                             if connection.status != self.psutil.CONN_LISTEN or connection.laddr.ip != "127.0.0.1":
                                 continue
                             try:
-                                client = self.ViewerClient.connect(f"rerun+http://127.0.0.1:{connection.laddr.port}/proxy")
+                                client = self.Viewer.connect(f"rerun+http://127.0.0.1:{connection.laddr.port}/proxy")
                                 state = client.get_state()
                                 if state.recordings and (state.recordings[0].timelines or not require_timeline):
                                     return child, client
@@ -473,7 +473,7 @@ class TestNative(unittest.TestCase):
         response = process.stdout.readline()
         self.assertTrue(response, self.diagnostics())
         ready = json.loads(response)
-        self.assertEqual(ready["version"], "0.45.0")
+        self.assertEqual(ready["version"], "0.47.0")
         self.assertIn(f"127.0.0.1:{port}/", ready["segment_url"])
         import rerun_cli
         import numpy as np

@@ -303,7 +303,7 @@ class TestVersion(unittest.TestCase):
 
     def test_sdk_mismatch_requires_explicit_update(self):
         with patch.object(cli.importlib.metadata, "version", return_value="0.32.0"), patch.dict(sys.modules, {"rerun_cli": types.SimpleNamespace(__file__="/fake/__init__.py")}):
-            with self.assertRaisesRegex(cli.ViewError, "expected 0.45.0"):
+            with self.assertRaisesRegex(cli.ViewError, "expected 0.47.0"):
                 cli.native_binary()
 
     def test_native_mismatch_requires_explicit_update(self):
@@ -696,13 +696,13 @@ class TestSession(unittest.TestCase):
 
     def test_open_selects_new_catalog_recording_with_same_segment_id(self):
         from rerun_remote._session import open_recording
-        from rerun.experimental import ViewerClient
+        from rerun import Viewer
 
         url = "rerun+http://127.0.0.1:38886/dataset/next?segment_id=same"
         previous = types.SimpleNamespace(store_id="Recording:previous:same", location="about:recording")
         selected = types.SimpleNamespace(store_id="Recording:next:same", location=url)
         desktop = types.SimpleNamespace(pid=123)
-        with patch.object(ViewerClient, "connect") as connect, patch.object(cli, "viewer_listener_owned", return_value=True), patch.object(cli, "set_saved_panels") as panels:
+        with patch.object(Viewer, "connect") as connect, patch.object(cli, "viewer_listener_owned", return_value=True), patch.object(cli, "set_saved_panels") as panels:
             client = connect.return_value
             client.get_state.side_effect = [
                 types.SimpleNamespace(viewer_version=cli.VERSION, recordings=[previous]),
@@ -751,14 +751,14 @@ class TestStartupTime(unittest.TestCase):
         self.client = Mock()
         self.client_type = Mock()
         self.client_type.connect.return_value = self.client
-        self.module = types.SimpleNamespace(ViewerClient=self.client_type)
+        self.module = types.SimpleNamespace(Viewer=self.client_type)
 
     def state(self, *, loading=False, store="Recording:application:selected", time_type="duration", cursor=0, version=cli.VERSION, timeline="arrival", start=-(2**63) + 1, end=2**63 - 1):
         recording = types.SimpleNamespace(store_id=store, timelines=[types.SimpleNamespace(name=timeline, time_type=time_type, start=start, end=end)], current_timeline=timeline, current_time=cursor)
         return types.SimpleNamespace(viewer_version=version, loading=["source"] if loading else [], recordings=[recording])
 
     def initialize(self, requested, **kwargs):
-        with patch.dict(sys.modules, {"rerun.experimental": self.module}), patch.object(cli, "viewer_listener_owned", return_value=True):
+        with patch.dict(sys.modules, {"rerun": self.module}), patch.object(cli, "viewer_listener_owned", return_value=True):
             return cli.apply_startup_time(self.desktop.pid, 32123, requested, timeout=kwargs.pop("timeout", 1), **kwargs)
 
     def test_exact_duration_and_timestamp_pause_selected_store_once(self):
@@ -784,7 +784,7 @@ class TestStartupTime(unittest.TestCase):
                 self.client.set_time.assert_called_once()
 
     def test_wrong_recording_and_invalid_timeline_never_seek(self):
-        cases = ((self.state(store="Recording:application:foreign"), "different recording", {"selected_segment": "selected"}), (self.state(timeline="other"), "unavailable", {}), (self.state(time_type="sequence"), "duration or timestamp", {}), (self.state(start=0, end=10), "outside", {}), (self.state(start=None), "outside", {}), (self.state(version="0.38.0"), "expected 0.45.0", {}))
+        cases = ((self.state(store="Recording:application:foreign"), "different recording", {"selected_segment": "selected"}), (self.state(timeline="other"), "unavailable", {}), (self.state(time_type="sequence"), "duration or timestamp", {}), (self.state(start=0, end=10), "outside", {}), (self.state(start=None), "outside", {}), (self.state(version="0.38.0"), "expected 0.47.0", {}))
         for state, diagnostic, kwargs in cases:
             with self.subTest(diagnostic=diagnostic):
                 self.client.reset_mock()
@@ -895,7 +895,7 @@ class TestStartupTime(unittest.TestCase):
             foreign.listen()
             desktop = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
             try:
-                with patch.dict(sys.modules, {"rerun.experimental": self.module}):
+                with patch.dict(sys.modules, {"rerun": self.module}):
                     with self.assertRaisesRegex(cli.ViewError, "timed out"):
                         cli.apply_startup_time(desktop.pid, foreign.getsockname()[1], ("arrival", 10), timeout=0.15)
                 self.client_type.connect.assert_not_called()
@@ -912,7 +912,7 @@ class TestStartupTime(unittest.TestCase):
             desktop.stdout.readline()
             state = self.state(cursor=10)
             self.client.get_state.return_value = state
-            with patch.dict(sys.modules, {"rerun.experimental": self.module}):
+            with patch.dict(sys.modules, {"rerun": self.module}):
                 cli.apply_startup_time(desktop.pid, port, ("arrival", 10), timeout=1)
             self.client.set_time.assert_called_once()
         finally:
@@ -953,19 +953,18 @@ class TestStartupTime(unittest.TestCase):
             saved.write_text(json.dumps({"cursor": 0, "seeks": 0, "panels": {"Time": False, "Blueprint": False, "Selection": False}}))
             package = root / "rerun"
             package.mkdir()
-            (package / "__init__.py").write_text("")
-            (package / "experimental.py").write_text("\n".join((
+            (package / "__init__.py").write_text("\n".join((
                 "import json,time",
                 "from pathlib import Path",
                 "from types import SimpleNamespace as S",
                 "FILE=Path(" + repr(str(saved)) + ")",
-                "class ViewerClient:",
+                "class Viewer:",
                 "    @classmethod",
                 "    def connect(cls,url): return cls()",
                 "    def get_state(self):",
                 "        state=json.loads(FILE.read_text())",
                 "        recording=S(store_id='Recording:application:selected',timelines=[S(name='-arrival',time_type='timestamp',start=0,end=2**63-1)],current_timeline='-arrival',current_time=state['cursor'])",
-                "        return S(viewer_version='0.45.0',loading=[],recordings=[recording])",
+                "        return S(viewer_version='0.47.0',loading=[],recordings=[recording])",
                 "    def set_time(self,timeline,*,timestamp,play_state,recording):",
                 "        assert timeline=='-arrival' and recording=='Recording:application:selected' and play_state=='paused'",
                 "        assert str(timestamp.dtype)=='datetime64[ns]'",
@@ -983,7 +982,7 @@ class TestStartupTime(unittest.TestCase):
                 self.assertEqual(state["cursor"], 1234567890123456789)
                 self.assertEqual(state["seeks"], 1)
                 self.assertEqual(state["panels"], {"Time": False, "Blueprint": False, "Selection": False})
-                (package / "experimental.py").write_text((package / "experimental.py").read_text().replace("state=json.loads(FILE.read_text())\n        recording", "FILE.with_suffix('.rpc-started').touch(); time.sleep(60)\n        state=json.loads(FILE.read_text())\n        recording"))
+                (package / "__init__.py").write_text((package / "__init__.py").read_text().replace("state=json.loads(FILE.read_text())\n        recording", "FILE.with_suffix('.rpc-started').touch(); time.sleep(60)\n        state=json.loads(FILE.read_text())\n        recording"))
                 with patch.dict(os.environ, {"PYTHONPATH": pythonpath}):
                     with self.assertRaisesRegex(cli.ViewError, "timed out"):
                         cli.initialize_time(desktop, port, ("-arrival", 1234567890123456789), selected_segment="selected", timeout=1)
